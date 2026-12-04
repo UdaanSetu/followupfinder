@@ -34,6 +34,9 @@ export const API_BASE_URL = (
 export function getApiBaseUrl(): string {
   if (typeof window !== "undefined") {
     const host = window.location?.hostname;
+    if (host === "followupfinder.anandkumarjarvis.in") {
+      return "https://followupfinder-api.anandkumarjarvis.in";
+    }
     if (host === "followupfinder.online" || host === "www.followupfinder.online") {
       return "https://api.followupfinder.online";
     }

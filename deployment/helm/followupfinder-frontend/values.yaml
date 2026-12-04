@@ -11,7 +11,7 @@ service:
   targetPort: 3000
 
 config:
-  nextPublicApiUrl: "https://api.followupfinder.online"
+  nextPublicApiUrl: "https://followupfinder-api.anandkumarjarvis.in"
   otelExporterOtlpEndpoint: "http://tempo.monitoring.svc.cluster.local:4318/v1/traces"
 
 serviceAccount:
@@ -43,6 +43,7 @@ ingress:
   host: followupfinder.online
   extraHosts:
     - www.followupfinder.online
+    - followupfinder.anandkumarjarvis.in
   path: /
   pathType: Prefix
 
