@@ -75,6 +75,11 @@ test("frontend api client sends Bearer token and handles FastAPI validation arra
   assert.equal(getApiBaseUrl(), "https://api.followupfinder.online");
   (globalThis as Record<string, unknown>).window = {
     ...(globalThis.window as unknown as Record<string, unknown>),
+    location: { hostname: "followupfinder.anandkumarjarvis.in" },
+  };
+  assert.equal(getApiBaseUrl(), "https://followupfinder-api.anandkumarjarvis.in");
+  (globalThis as Record<string, unknown>).window = {
+    ...(globalThis.window as unknown as Record<string, unknown>),
     location: { hostname: "localhost" },
   };
   setStoredToken("jwt-demo-token");
