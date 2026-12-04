@@ -39,3 +39,9 @@ Swagger UI will be available at `http://localhost:8000/docs`.
 cd backend
 pytest
 ```
+
+## Architecture, Security & Observability
+
+- Full layered architecture, workflow steps, security controls, and OpenTelemetry waterfall design: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- Key security & observability env vars: `AI_INTERNAL_API_KEY`, `AI_SERVICE_TIMEOUT_SECONDS` (`90.0` default), `ALLOW_PUBLIC_SIGNUP`, `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI`, `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- CI/CD pipeline: `Jenkinsfile.backend` (`FollowUpFinder-Backend-CI` on branch `feature/backend`).

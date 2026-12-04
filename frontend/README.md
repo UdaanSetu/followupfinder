@@ -20,3 +20,8 @@ npm run dev
 ```
 
 Open `http://localhost:3000`.
+
+## Architecture & Distributed Tracing
+
+- Full component diagram, workflow telemetry (`1_login` → `4_approve_save`), and `/api/telemetry` proxy design: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- CI/CD pipeline: `Jenkinsfile.frontend` (`FollowUpFinder-Frontend-CI` on branch `feature/frontend`).
