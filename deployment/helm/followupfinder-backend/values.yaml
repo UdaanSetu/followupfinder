@@ -15,7 +15,10 @@ config:
   mongodbDatabase: followupfinder
   aiServiceUrl: http://followupfinder-ai:8000
   ntfyBaseUrl: https://ntfy.sh
-  corsOrigins: "http://localhost:3000,http://127.0.0.1:3000,http://followupfinder.local"
+  corsOrigins: "http://localhost:3000,http://127.0.0.1:3000,http://followupfinder.local,https://followupfinder.online,https://www.followupfinder.online"
+  frontendUrl: "https://followupfinder.online"
+  publicBackendUrl: "https://api.followupfinder.online"
+  googleRedirectUri: "https://api.followupfinder.online/api/auth/google/callback"
   otelExporterOtlpEndpoint: "http://tempo.monitoring.svc.cluster.local:4318/v1/traces"
 
 serviceAccount:
@@ -44,7 +47,7 @@ hpa:
 ingress:
   enabled: true
   className: traefik
-  host: api.followupfinder.local
+  host: api.followupfinder.online
   path: /
   pathType: Prefix
 
