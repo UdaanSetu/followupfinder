@@ -51,7 +51,7 @@ INNER_EOF
             steps {
                 sh '''
                     docker build \
-                      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://followupfinder-api.anandkumarjarvis.in} \
+                      --build-arg NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.followupfinder.online} \
                       -f frontend/Dockerfile \
                       -t ${DOCKER_REPO}:${BUILD_NUMBER} \
                       frontend
