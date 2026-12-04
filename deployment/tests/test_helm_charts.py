@@ -61,8 +61,10 @@ def test_helm_chart_lint_and_eleven_resources(chart: str) -> None:
     if chart == "followupfinder-frontend":
         assert "host: followupfinder.online" in rendered.stdout
         assert "host: www.followupfinder.online" in rendered.stdout
+        assert "host: followupfinder.anandkumarjarvis.in" in rendered.stdout
     if chart == "followupfinder-backend":
         assert "host: api.followupfinder.online" in rendered.stdout
+        assert "host: followupfinder-api.anandkumarjarvis.in" in rendered.stdout
     assert "NetworkPolicy" in kinds
     assert "automountServiceAccountToken: false" in rendered.stdout
     assert "allowPrivilegeEscalation: false" in rendered.stdout
