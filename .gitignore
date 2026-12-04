@@ -86,7 +86,7 @@ temp/
 # ------------------------------------------------------------
 .env
 .env.*
-!.env.example
+!**/.env.example
 
 *.pem
 *.key
@@ -185,7 +185,7 @@ etcd_certs/
 fix_all_ips.sh
 fix_ips.sh
 recover.sh
-models/
+/models/
 frontend/.env.local
 mobile/.env.local
 mobile/android/
