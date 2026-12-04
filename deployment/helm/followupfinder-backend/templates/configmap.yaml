@@ -14,4 +14,13 @@ data:
   AI_SERVICE_URL: {{ .Values.config.aiServiceUrl | quote }}
   NTFY_BASE_URL: {{ .Values.config.ntfyBaseUrl | quote }}
   CORS_ORIGINS: {{ .Values.config.corsOrigins | quote }}
+  {{- if .Values.config.frontendUrl }}
+  FRONTEND_URL: {{ .Values.config.frontendUrl | quote }}
+  {{- end }}
+  {{- if .Values.config.publicBackendUrl }}
+  PUBLIC_BACKEND_URL: {{ .Values.config.publicBackendUrl | quote }}
+  {{- end }}
+  {{- if .Values.config.googleRedirectUri }}
+  GOOGLE_REDIRECT_URI: {{ .Values.config.googleRedirectUri | quote }}
+  {{- end }}
   OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.config.otelExporterOtlpEndpoint | default "" | quote }}
