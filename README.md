@@ -1,21 +1,21 @@
-# FollowupFinder
+# FollowUpFinder
 
-Repository: `UdaanSetu/followupfinder`
+**Repository:** `UdaanSetu/followupfinder`
 
-This repository currently contains the FollowupFinder AI experiments and their
-datasets, evaluation results, Qwen base model files, and LoRA adapters. The
-backend, frontend, database, and deployment areas are reserved for future
-implementation.
+FollowUpFinder is a microservice + GitOps application that extracts contacts, business events, and follow-up reminders from unstructured notes using a fine-tuned local Qwen3-0.6B + LoRA model, stores reviewed entries in MongoDB, triggers on-device/push reminders, and ships with full Kubernetes, Jenkins CI/CD, ArgoCD GitOps, and Prometheus/Loki/Tempo observability.
 
-## Layout
+## Repository Layout
 
-- `ai/inference/` - inference and evaluation code, plus the local Qwen model
-- `ai/training/` - LoRA training entry points
-- `ai/datasets/` - training, validation, test, and evaluation-result JSONL files
-- `ai/adapters/` - preserved LoRA adapters and checkpoints
-- `ai/scripts/` - dataset-generation, audit, and analysis utilities
-- `docs/` - project documentation and organization records
+| Directory / File | Purpose | Dedicated Branch & Pipeline |
+| --- | --- | --- |
+| `ai/`, `Jenkinsfile`, `deployment/helm/followupfinder-ai/` | CPU-first FastAPI inference service (`Qwen3-0.6B` + `LoRA Round3`) | `feature/ai` (`FollowUpFinder-AI-CI`) |
+| `backend/`, `database/`, `Jenkinsfile.backend`, `deployment/helm/followupfinder-backend/` | FastAPI REST API, MongoDB repositories/schemas, Google OAuth, notifications | `feature/backend` (`FollowUpFinder-Backend-CI`) |
+| `frontend/`, `Jenkinsfile.frontend`, `deployment/helm/followupfinder-frontend/` | Next.js 15 web application and OpenTelemetry browser tracing | `feature/frontend` (`FollowUpFinder-Frontend-CI`) |
+| `mobile/` | React Native / Expo Android app (`com.udaansetu.followupfinder`) | Managed on unified branch |
+| `deployment/`, `Jenkinsfile.database` | Helm charts, ArgoCD `Application` manifests, Prometheus/Loki/Tempo configs | `feature/setup-infrastructure` |
+| `docs/` | Architecture documentation (`ARCHITECTURE.md`) and design records | `feature/setup-infrastructure` |
 
-Large model and optimizer artifacts remain on disk but are excluded by
-`.gitignore`. No training or model conversion is performed by this layout
-change.
+## Branch & GitOps Workflow
+
+- Each microservice has its own isolated branch (`feature/ai`, `feature/backend`, `feature/frontend`) monitored by its corresponding Jenkins Multibranch Pipeline (`FollowUpFinder-AI-CI`, `FollowUpFinder-Backend-CI`, `FollowUpFinder-Frontend-CI`) and deployed continuously by ArgoCD (`followupfinder-ai`, `followupfinder-backend`, `followupfinder-frontend`).
+- `feature/setup-infrastructure` contains the complete unified codebase, mobile app, monitoring stack, and documentation.
