@@ -21,7 +21,7 @@ const TOKEN_KEY = "followupfinder_mobile_token";
 const API_URL_KEY = "followupfinder_mobile_api_url";
 
 export const DEFAULT_API_URL = (
-  process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8002"
+  process.env.EXPO_PUBLIC_API_URL || "https://api.followupfinder.online"
 ).replace(/\/+$/, "");
 
 export class ApiError extends Error {

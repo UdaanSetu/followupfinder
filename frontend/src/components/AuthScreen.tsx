@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Sparkles, Lock, Mail, User as UserIcon } from "lucide-react";
-import { API_BASE_URL, api, setStoredToken } from "@/lib/api";
+import { api, getApiBaseUrl, setStoredToken } from "@/lib/api";
 import type { User } from "@/types/api";
 
 interface AuthScreenProps {
@@ -56,7 +56,7 @@ export function AuthScreen({ onAuthenticated, initialError = null }: AuthScreenP
   }
 
   function handleGoogleSignIn() {
-    window.location.href = `${API_BASE_URL}/api/auth/google/login`;
+    window.location.href = `${getApiBaseUrl()}/api/auth/google/login`;
   }
 
   return (

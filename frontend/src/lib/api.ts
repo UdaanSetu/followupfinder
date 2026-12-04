@@ -30,6 +30,25 @@ export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8002"
 ).replace(/\/+$/, "");
 
+/** Resolve the active backend origin cleanly for public domain, local ingress, or localhost dev. */
+export function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    const host = window.location?.hostname;
+    if (host === "followupfinder.online" || host === "www.followupfinder.online") {
+      return "https://api.followupfinder.online";
+    }
+    if (host === "followupfinder.local") {
+      return "http://api.followupfinder.local";
+    }
+    if (host === "localhost" || host === "127.0.0.1") {
+      return API_BASE_URL.includes("localhost") || API_BASE_URL.includes("127.0.0.1")
+        ? API_BASE_URL
+        : "http://localhost:8002";
+    }
+  }
+  return API_BASE_URL;
+}
+
 const TOKEN_STORAGE_KEY = "followupfinder_token";
 
 export class ApiError extends Error {
@@ -123,8 +142,9 @@ async function request<T>(
     }
   }
 
+  const apiBaseUrl = getApiBaseUrl();
   const method = (options.method || "GET").toUpperCase();
-  const targetUrl = `${API_BASE_URL}${path}`;
+  const targetUrl = `${apiBaseUrl}${path}`;
   const isHealthCheck = path === "/health" || path === "/api/health";
   const startMs = Date.now();
   const reqPayload = typeof options.body === "string" ? sanitizeBodyForTrace(options.body) : "";
@@ -160,7 +180,7 @@ async function request<T>(
       });
     }
     throw new ApiError(
-      `Cannot reach backend API at ${API_BASE_URL}. Make sure FastAPI is running. (Trace ID: ${correlationId})`,
+      `Cannot reach backend API at ${apiBaseUrl}. Make sure FastAPI is running. (Trace ID: ${correlationId})`,
       0,
       correlationId
     );
