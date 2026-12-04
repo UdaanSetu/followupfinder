@@ -11,7 +11,7 @@ service:
   targetPort: 3000
 
 config:
-  nextPublicApiUrl: "http://api.followupfinder.local"
+  nextPublicApiUrl: "https://api.followupfinder.online"
   otelExporterOtlpEndpoint: "http://tempo.monitoring.svc.cluster.local:4318/v1/traces"
 
 serviceAccount:
@@ -40,7 +40,9 @@ hpa:
 ingress:
   enabled: true
   className: traefik
-  host: followupfinder.local
+  host: followupfinder.online
+  extraHosts:
+    - www.followupfinder.online
   path: /
   pathType: Prefix
 

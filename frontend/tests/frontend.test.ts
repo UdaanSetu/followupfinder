@@ -66,7 +66,17 @@ test("frontend api client sends Bearer token and handles FastAPI validation arra
     );
   }) as typeof fetch;
 
-  const { api, setStoredToken } = await import("../src/lib/api.ts");
+  const { api, getApiBaseUrl, setStoredToken } = await import("../src/lib/api.ts");
+  assert.equal(getApiBaseUrl(), "http://localhost:8002");
+  (globalThis as Record<string, unknown>).window = {
+    ...(globalThis.window as unknown as Record<string, unknown>),
+    location: { hostname: "followupfinder.online" },
+  };
+  assert.equal(getApiBaseUrl(), "https://api.followupfinder.online");
+  (globalThis as Record<string, unknown>).window = {
+    ...(globalThis.window as unknown as Record<string, unknown>),
+    location: { hostname: "localhost" },
+  };
   setStoredToken("jwt-demo-token");
   const draft = await api.extractNoteDraft("Call Rahul tomorrow");
   assert.equal(capturedAuthHeader, "Bearer jwt-demo-token");
