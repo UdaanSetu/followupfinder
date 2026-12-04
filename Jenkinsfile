@@ -3,7 +3,7 @@ pipeline {
     
     environment {
         // Dynamically use the current branch being built
-        GITOPS_BRANCH = "${env.GIT_BRANCH ?: env.BRANCH_NAME ?: 'feature/setup-infrastructure'}"
+        GITOPS_BRANCH = "${env.GIT_BRANCH ?: env.BRANCH_NAME ?: 'feature/ai'}"
         DOCKER_REPO = "aditya1961/followupfinder-ai"
     }
 

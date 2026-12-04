@@ -12,7 +12,7 @@ def newCred = new UsernamePasswordCredentialsImpl(
   "github-followupfinder",
   "GitHub PAT for FollowupFinder",
   "UdaanSetu",
-  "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"
+  "${GITHUB_TOKEN:?Set GITHUB_TOKEN env var}"
 )
 
 // Check if exists and update, or add

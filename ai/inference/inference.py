@@ -9,7 +9,7 @@ from .parser import parse_model_output
 from .prompt import build_messages
 from .grounding import ground_result
 
-MAX_NEW_TOKENS = 300
+MAX_NEW_TOKENS = 200
 
 
 def extract_followup(text: str) -> dict:
@@ -24,11 +24,12 @@ def extract_followup(text: str) -> dict:
     inputs = tokenizer(prompt, return_tensors="pt")
     inputs = {key: value.to(device) for key, value in inputs.items()}
 
-    with torch.no_grad():
+    with torch.inference_mode():
         output_ids = model.generate(
             **inputs,
             max_new_tokens=MAX_NEW_TOKENS,
             do_sample=False,
+            use_cache=True,
             pad_token_id=tokenizer.eos_token_id,
         )
 

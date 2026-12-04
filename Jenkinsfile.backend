@@ -3,9 +3,8 @@ pipeline {
 
     environment {
         SERVICE_NAME = 'backend'
-        IMAGE_NAME = "followupfinder-registry:5000/followupfinder-backend"
+        DOCKER_REPO = "aditya1961/followupfinder-backend"
         HELM_DIR = "deployment/helm/followupfinder-backend"
-        // Dynamically use the current branch being built, falling back to feature/backend
         GITOPS_BRANCH = "${env.GIT_BRANCH ?: env.BRANCH_NAME ?: 'feature/backend'}"
     }
 
@@ -14,13 +13,11 @@ pipeline {
             steps {
                 sh '''
                     if [ ! -f backend/Dockerfile ]; then
-                        echo "ERROR: backend/Dockerfile does not exist yet."
-                        echo "Backend is not implemented. Failing the pipeline cleanly."
+                        echo "ERROR: backend/Dockerfile does not exist."
                         exit 1
                     fi
                     if [ ! -d "${HELM_DIR}" ]; then
-                        echo "ERROR: Helm chart ${HELM_DIR} does not exist yet."
-                        echo "Backend deployment is not implemented. Failing the pipeline cleanly."
+                        echo "ERROR: Helm chart ${HELM_DIR} does not exist."
                         exit 1
                     fi
                 '''
@@ -30,9 +27,26 @@ pipeline {
         stage('Backend Tests') {
             steps {
                 sh '''
-                    echo "Running backend tests..."
-                    # TODO: add pytest/etc when implemented
+                    mkdir -p backend_test_build
+                    cp -r backend backend_test_build/backend
+                    cp -r database backend_test_build/database
+                    cat << 'INNER_EOF' > backend_test_build/Dockerfile.test
+FROM python:3.11-slim
+WORKDIR /app
+ENV PYTHONPATH=/app/backend:/app
+COPY backend /app/backend
+COPY database /app/database
+RUN pip install --no-cache-dir -r /app/backend/requirements.txt
+CMD ["python", "-m", "pytest", "-v", "backend/tests"]
+INNER_EOF
+                    docker build -f backend_test_build/Dockerfile.test -t followupfinder-backend-test:${BUILD_NUMBER} backend_test_build
+                    docker run --rm followupfinder-backend-test:${BUILD_NUMBER}
                 '''
+            }
+            post {
+                always {
+                    sh 'rm -rf backend_test_build || true'
+                }
             }
         }
 
@@ -41,18 +55,22 @@ pipeline {
                 sh '''
                     docker build \
                       -f backend/Dockerfile \
-                      -t followupfinder-backend:${BUILD_NUMBER} \
+                      -t ${DOCKER_REPO}:${BUILD_NUMBER} \
                       backend
                 '''
             }
         }
 
-        stage('Docker Tag & Push') {
+        stage('Docker Hub Push') {
             steps {
-                sh '''
-                    docker tag followupfinder-backend:${BUILD_NUMBER} ${IMAGE_NAME}:${BUILD_NUMBER}
-                    docker push ${IMAGE_NAME}:${BUILD_NUMBER}
-                '''
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-followupfinder', passwordVariable: 'DOCKER_PASSWORD', usernameVariable: 'DOCKER_USERNAME')]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                        set -x
+                        docker push ${DOCKER_REPO}:${BUILD_NUMBER}
+                    '''
+                }
             }
         }
 
@@ -63,7 +81,6 @@ pipeline {
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@localhost"
 
-                        # Safely update ONLY the backend image tag in its OWN helm chart
                         sed -i "s/^  tag: .*/  tag: \\"${BUILD_NUMBER}\\"/" ${HELM_DIR}/values.yaml
 
                         if git diff --exit-code ${HELM_DIR}/values.yaml > /dev/null; then
@@ -71,9 +88,8 @@ pipeline {
                         else
                             git add ${HELM_DIR}/values.yaml
                             git commit -m "Update Backend image tag to ${BUILD_NUMBER} [skip ci]"
-                            
+
                             set +x
-                            # Strip the "origin/" prefix if env.GIT_BRANCH includes it
                             TARGET_BRANCH=$(echo "${GITOPS_BRANCH}" | sed 's|^origin/||')
                             git push https://${GIT_USERNAME}:${GIT_PASSWORD}@github.com/UdaanSetu/followupfinder.git HEAD:${TARGET_BRANCH}
                             set -x

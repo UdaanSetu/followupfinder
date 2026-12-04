@@ -6,6 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FOLLOWUPFINDER_BASE_MODEL_PATH=/models/Qwen3-0.6B \
     FOLLOWUPFINDER_ADAPTER_PATH=/models/lora-round3
 
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --shell /sbin/nologin --create-home appuser
+
 WORKDIR /app
 
 COPY requirements.txt /app/ai/requirements.txt
@@ -15,8 +18,10 @@ RUN pip install --no-cache-dir --default-timeout=1000 --extra-index-url https://
     -r /app/ai/requirements.txt \
     -r /app/ai/service-requirements.txt
 
-COPY inference /app/ai/inference
-COPY service.py /app/ai/service.py
+COPY --chown=10001:10001 inference /app/ai/inference
+COPY --chown=10001:10001 service.py /app/ai/service.py
+
+USER 10001
 
 EXPOSE 8000
 

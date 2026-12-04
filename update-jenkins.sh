@@ -14,7 +14,7 @@ def newCred = new UsernamePasswordCredentialsImpl(
   'github-followupfinder',
   'GitHub PAT',
   'PAT',
-  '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'
+  '${GITHUB_TOKEN:?Set GITHUB_TOKEN env var}'
 )
 
 def existing = store.getCredentials(domain).find { it.id == newCred.id }

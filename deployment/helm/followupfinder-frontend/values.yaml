@@ -1,0 +1,58 @@
+replicaCount: 1
+
+image:
+  repository: docker.io/aditya1961/followupfinder-frontend
+  tag: "1"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: 3000
+
+config:
+  nextPublicApiUrl: "http://api.followupfinder.local"
+  otelExporterOtlpEndpoint: "http://tempo.monitoring.svc.cluster.local:4318/v1/traces"
+
+serviceAccount:
+  create: true
+  name: ""
+
+rbac:
+  create: true
+
+secret:
+  create: true
+  existingSecretName: "followupfinder-frontend-runtime-secret"
+  data:
+    APP_SECRET_STATUS: "configured-externally"
+
+pdb:
+  enabled: true
+  maxUnavailable: 1
+
+hpa:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 75
+
+ingress:
+  enabled: true
+  className: traefik
+  host: followupfinder.local
+  path: /
+  pathType: Prefix
+
+serviceMonitor:
+  enabled: true
+  interval: 30s
+  path: /
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

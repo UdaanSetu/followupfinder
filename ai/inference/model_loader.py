@@ -36,6 +36,9 @@ def load_model() -> tuple[Any, Any, torch.device]:
 
     device = _device()
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    if device.type == "cpu":
+        cpu_threads = int(os.getenv("OMP_NUM_THREADS", str(min(4, os.cpu_count() or 2))))
+        torch.set_num_threads(max(1, cpu_threads))
 
     tokenizer = AutoTokenizer.from_pretrained(
         base_model_path,
@@ -48,8 +51,11 @@ def load_model() -> tuple[Any, Any, torch.device]:
         base_model_path,
         local_files_only=True,
         torch_dtype=dtype,
+        low_cpu_mem_usage=True,
     )
-    model = PeftModel.from_pretrained(base_model, adapter_path)
+    peft_model = PeftModel.from_pretrained(base_model, adapter_path)
+    # Merge LoRA weights once at startup for faster CPU inference and lower RAM usage
+    model = peft_model.merge_and_unload() if hasattr(peft_model, "merge_and_unload") else peft_model
     model.to(device)
     model.eval()
     return tokenizer, model, device

@@ -1,0 +1,225 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: followupfinder-production-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  followupfinder-production.json: |
+    {
+      "annotations": { "list": [] },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "links": [],
+      "panels": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "color": { "mode": "thresholds" },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "red", "value": null },
+                  { "color": "green", "value": 1 }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
+          "id": 1,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "textMode": "auto"
+          },
+          "targets": [
+            {
+              "expr": "sum(kube_pod_status_ready{namespace=\"followupfinder\", condition=\"true\"})",
+              "legendFormat": "Ready Pods",
+              "refId": "A"
+            }
+          ],
+          "title": "Ready Pods",
+          "type": "stat"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": { "unit": "short" },
+            "overrides": []
+          },
+          "gridPos": { "h": 5, "w": 10, "x": 4, "y": 0 },
+          "id": 2,
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"followupfinder\", container!=\"\", pod=~\"$pod\"}[2m]))",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Pod CPU Usage (cores)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": { "unit": "decmbytes" },
+            "overrides": []
+          },
+          "gridPos": { "h": 5, "w": 10, "x": 14, "y": 0 },
+          "id": 3,
+          "options": {
+            "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"followupfinder\", container!=\"\", pod=~\"$pod\"}) / 1024 / 1024",
+              "legendFormat": "{{pod}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Pod Memory Usage (MB)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": { "unit": "reqps" },
+            "overrides": []
+          },
+          "gridPos": { "h": 6, "w": 12, "x": 0, "y": 5 },
+          "id": 4,
+          "options": {
+            "legend": { "displayMode": "list", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "expr": "sum by (path, status) (rate(followupfinder_http_requests_total{job=\"followupfinder-backend\"}[2m]))",
+              "legendFormat": "{{path}} ({{status}})",
+              "refId": "A"
+            }
+          ],
+          "title": "Backend HTTP Requests / sec",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": { "unit": "s" },
+            "overrides": []
+          },
+          "gridPos": { "h": 6, "w": 12, "x": 12, "y": 5 },
+          "id": 5,
+          "options": {
+            "legend": { "displayMode": "list", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, path) (rate(followupfinder_http_request_duration_seconds_bucket{job=\"followupfinder-backend\"}[5m])))",
+              "legendFormat": "p95 {{path}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Backend API Latency (p95)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "${loki_ds}" },
+          "gridPos": { "h": 14, "w": 24, "x": 0, "y": 11 },
+          "id": 6,
+          "options": {
+            "dedupStrategy": "none",
+            "enableInfiniteScrolling": true,
+            "enableLogDetails": true,
+            "prettifyLogMessage": true,
+            "showCommonLabels": false,
+            "showLabels": true,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "expr": "{kubernetes_namespace_name=\"followupfinder\", kubernetes_pod_name=~\"$pod\", kubernetes_container_name=~\"$container\"} |= \"$search\" | json outer_msg=\"message\" | line_format \"{{if .outer_msg}}{{.outer_msg}}{{else}}{{__line__}}{{end}}\"",
+              "refId": "A"
+            }
+          ],
+          "title": "FollowUpFinder Pod Logs (Filter by Pod, Container, or Correlation ID above)",
+          "type": "logs"
+        }
+      ],
+      "refresh": "10s",
+      "schemaVersion": 39,
+      "tags": ["followupfinder", "kubernetes", "logs"],
+      "templating": {
+        "list": [
+          {
+            "hide": 2,
+            "label": "Loki Datasource",
+            "name": "loki_ds",
+            "query": "loki",
+            "refresh": 1,
+            "type": "datasource"
+          },
+          {
+            "allValue": ".*",
+            "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+            "datasource": { "type": "prometheus", "uid": "prometheus" },
+            "definition": "label_values(kube_pod_info{namespace=\"followupfinder\"}, pod)",
+            "includeAll": true,
+            "label": "Pod",
+            "multi": true,
+            "name": "pod",
+            "query": {
+              "qryType": 1,
+              "query": "label_values(kube_pod_info{namespace=\"followupfinder\"}, pod)"
+            },
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          },
+          {
+            "allValue": ".*",
+            "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+            "datasource": { "type": "prometheus", "uid": "prometheus" },
+            "definition": "label_values(kube_pod_container_info{namespace=\"followupfinder\"}, container)",
+            "includeAll": true,
+            "label": "Service / Container",
+            "multi": true,
+            "name": "container",
+            "query": {
+              "qryType": 1,
+              "query": "label_values(kube_pod_container_info{namespace=\"followupfinder\"}, container)"
+            },
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+          },
+          {
+            "current": { "selected": false, "text": "", "value": "" },
+            "label": "Search / Correlation ID",
+            "name": "search",
+            "query": "",
+            "type": "textbox"
+          }
+        ]
+      },
+      "time": { "from": "now-1h", "to": "now" },
+      "title": "FollowUpFinder Production Overview",
+      "uid": "followupfinder-prod-overview"
+    }

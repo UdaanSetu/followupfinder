@@ -3,10 +3,9 @@ pipeline {
 
     environment {
         SERVICE_NAME = 'frontend'
-        IMAGE_NAME = "followupfinder-registry:5000/followupfinder-frontend"
+        DOCKER_REPO = "aditya1961/followupfinder-frontend"
         HELM_DIR = "deployment/helm/followupfinder-frontend"
-        // Dynamically use the current branch being built, falling back to feature/backend
-        GITOPS_BRANCH = "${env.GIT_BRANCH ?: env.BRANCH_NAME ?: 'feature/backend'}"
+        GITOPS_BRANCH = "${env.GIT_BRANCH ?: env.BRANCH_NAME ?: 'feature/frontend'}"
     }
 
     stages {
@@ -14,25 +13,37 @@ pipeline {
             steps {
                 sh '''
                     if [ ! -f frontend/Dockerfile ]; then
-                        echo "ERROR: frontend/Dockerfile does not exist yet."
-                        echo "Frontend is not implemented. Failing the pipeline cleanly."
+                        echo "ERROR: frontend/Dockerfile does not exist."
                         exit 1
                     fi
                     if [ ! -d "${HELM_DIR}" ]; then
-                        echo "ERROR: Helm chart ${HELM_DIR} does not exist yet."
-                        echo "Frontend deployment is not implemented. Failing the pipeline cleanly."
+                        echo "ERROR: Helm chart ${HELM_DIR} does not exist."
                         exit 1
                     fi
                 '''
             }
         }
 
-        stage('Frontend Tests') {
+        stage('Frontend Tests & Typecheck') {
             steps {
                 sh '''
-                    echo "Running frontend tests..."
-                    # TODO: add npm test/etc when implemented
+                    cp -r frontend frontend_test_build
+                    rm -rf frontend_test_build/node_modules frontend_test_build/.next
+                    cat << 'INNER_EOF' > frontend_test_build/Dockerfile.test
+FROM node:22-alpine
+WORKDIR /app
+COPY . .
+RUN npm ci || npm install
+CMD ["sh", "-c", "npm run typecheck && npm test"]
+INNER_EOF
+                    docker build -f frontend_test_build/Dockerfile.test -t followupfinder-frontend-test:${BUILD_NUMBER} frontend_test_build
+                    docker run --rm followupfinder-frontend-test:${BUILD_NUMBER}
                 '''
+            }
+            post {
+                always {
+                    sh 'rm -rf frontend_test_build || true'
+                }
             }
         }
 
@@ -41,18 +52,22 @@ pipeline {
                 sh '''
                     docker build \
                       -f frontend/Dockerfile \
-                      -t followupfinder-frontend:${BUILD_NUMBER} \
+                      -t ${DOCKER_REPO}:${BUILD_NUMBER} \
                       frontend
                 '''
             }
         }
 
-        stage('Docker Tag & Push') {
+        stage('Docker Hub Push') {
             steps {
-                sh '''
-                    docker tag followupfinder-frontend:${BUILD_NUMBER} ${IMAGE_NAME}:${BUILD_NUMBER}
-                    docker push ${IMAGE_NAME}:${BUILD_NUMBER}
-                '''
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-followupfinder', passwordVariable: 'DOCKER_PASSWORD', usernameVariable: 'DOCKER_USERNAME')]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+                        set -x
+                        docker push ${DOCKER_REPO}:${BUILD_NUMBER}
+                    '''
+                }
             }
         }
 
@@ -63,7 +78,6 @@ pipeline {
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@localhost"
 
-                        # Safely update ONLY the frontend image tag in its OWN helm chart
                         sed -i "s/^  tag: .*/  tag: \\"${BUILD_NUMBER}\\"/" ${HELM_DIR}/values.yaml
 
                         if git diff --exit-code ${HELM_DIR}/values.yaml > /dev/null; then
@@ -71,9 +85,8 @@ pipeline {
                         else
                             git add ${HELM_DIR}/values.yaml
                             git commit -m "Update Frontend image tag to ${BUILD_NUMBER} [skip ci]"
-                            
+
                             set +x
-                            # Strip the "origin/" prefix if env.GIT_BRANCH includes it
                             TARGET_BRANCH=$(echo "${GITOPS_BRANCH}" | sed 's|^origin/||')
                             git push https://${GIT_USERNAME}:${GIT_PASSWORD}@github.com/UdaanSetu/followupfinder.git HEAD:${TARGET_BRANCH}
                             set -x
