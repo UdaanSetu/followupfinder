@@ -44,7 +44,7 @@ hpa:
   targetCPUUtilizationPercentage: 80
 
 ingress:
-  enabled: true
+  enabled: false
   className: traefik
   host: ai.followupfinder.local
   path: /
