@@ -94,3 +94,9 @@ User text
 AI inference does not connect to MongoDB, resolve database IDs or calendar
 dates, create records, send reminders, make business decisions, or call
 external APIs.
+
+## Detailed Architecture & Ops Docs
+
+- Full service architecture, endpoints, security controls, and OpenTelemetry design: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- CI/CD pipeline: `Jenkinsfile` (`FollowUpFinder-AI-CI` on branch `feature/ai`)
+- Kubernetes & Helm chart: `deployment/helm/followupfinder-ai/`
