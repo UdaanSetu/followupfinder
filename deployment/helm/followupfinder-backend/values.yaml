@@ -16,9 +16,9 @@ config:
   aiServiceUrl: http://followupfinder-ai:8000
   ntfyBaseUrl: https://ntfy.sh
   corsOrigins: "http://localhost:3000,http://127.0.0.1:3000,http://followupfinder.local,https://followupfinder.online,https://www.followupfinder.online,https://followupfinder.anandkumarjarvis.in"
-  frontendUrl: "https://followupfinder.anandkumarjarvis.in"
-  publicBackendUrl: "https://followupfinder-api.anandkumarjarvis.in"
-  googleRedirectUri: "https://followupfinder-api.anandkumarjarvis.in/api/auth/google/callback"
+  frontendUrl: "https://followupfinder.online"
+  publicBackendUrl: "https://api.followupfinder.online"
+  googleRedirectUri: "https://api.followupfinder.online/api/auth/google/callback"
   otelExporterOtlpEndpoint: "http://tempo.monitoring.svc.cluster.local:4318/v1/traces"
 
 serviceAccount:
