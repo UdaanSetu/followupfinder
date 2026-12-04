@@ -58,6 +58,10 @@ def test_helm_chart_lint_and_eleven_resources(chart: str) -> None:
     assert "NetworkPolicy" in kinds
     assert "automountServiceAccountToken: false" in rendered.stdout
     assert "allowPrivilegeEscalation: false" in rendered.stdout
+    assert "type: RollingUpdate" in rendered.stdout
+    assert "maxSurge: 1" in rendered.stdout
+    assert "maxUnavailable: 0" in rendered.stdout
+    assert "type: Recreate" not in rendered.stdout
     assert "maxUnavailable:" in rendered.stdout
     assert "app.kubernetes.io/version:" in rendered.stdout
     assert "mongodb+srv://" not in rendered.stdout
