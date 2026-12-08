@@ -1,0 +1,382 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+
+% Single-blind submission: keep author and corresponding-author metadata visible.
+
+\setlength{\textfloatsep}{2.5pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{2.5pt plus 1pt minus 1pt}
+\setlength{\dblfloatsep}{2.5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{2.5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{2.5pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{1.5pt}
+\setlength{\belowcaptionskip}{1pt}
+
+\definecolor{ffBlue}{RGB}{37, 99, 235}
+\definecolor{ffTeal}{RGB}{13, 148, 136}
+\definecolor{ffAmber}{RGB}{217, 119, 6}
+\definecolor{ffRose}{RGB}{225, 29, 72}
+\definecolor{ffSlate}{RGB}{51, 65, 85}
+
+\hypersetup{
+    bookmarks=false,
+    hidelinks,
+    pdftitle={FollowUpFinder: Grounded Decoupled Extraction in a Compact Multilingual Small Language Model},
+    pdfauthor={Aditya Kumar, Vaibhav Kumar Rai}
+}
+
+\begin{document}
+
+\title{FollowUpFinder: Grounded Decoupled Extraction in a Compact Multilingual Small Language Model}
+
+\author{
+\IEEEauthorblockN{Aditya Kumar\textsuperscript{\textbf{*}} and Vaibhav Kumar Rai}
+\IEEEauthorblockA{Galgotias University, India\\
+\textsuperscript{\textbf{*}}Corresponding author: adityakashyap6893@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Notes mix English, Hinglish, and Devanagari. PARSE adds $+10.16$\,s cloud reflection; local 0.6B critique adds $+54.67$\,s, with 0/6 recovered. FollowUpFinder pairs Qwen3-0.6B (\texttt{seed=42}; 2,293,760 trainable LoRA parameters, 0.3052\%) with $O(|x|)$ guards, UTC, and UI review. In 1,400 GPU runs (900 inputs), R3 hits 100.00\% in-distribution 7-slot match on \texttt{test\_round3} (24.75\% 10-slot exact match [10-EM]; 83.19\% on 119 test records without injected target-span labels, using contaminated R3 weights), blocking 378 unsupported spans (268 leaked). On preliminary $N{=}18$ CPU, R3 beats R2 (12/18 vs.\ 5/18 7-slot, $p{=}0.0156$) and differs non-significantly from 2-Shot ($p{=}0.1250$). On retrospective 151 synthetic English \texttt{test.jsonl}, R3 beats 2-Shot on 7-slot (63.58 vs.\ 29.80\%, $p{=}4.64{\times}10^{-10}$) and 10-EM (47.68 vs.\ 2.65\%, $p{=}7.16{\times}10^{-18}$) at 21.67 vs.\ 32.60\,s. On prospective frozen $N{=}24$, R3 hits 50.0\% 7-slot vs.\ Zero-Shot 12.5\% ($p{=}0.0039$) and 2-Shot 37.5\% ($p{=}0.4531$, non-significant), with 0 post-grounding false amounts across $N{=}24$ ($n{=}8$ amount-bearing); 10-EM is 8.3\% (2/24).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Structured IE, small language models, LoRA, grounding, code-mixed NLP.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Notes mix English nouns and Hindi syntax across scripts (\textit{``Sunrise Interiors ke Anjali ke office renovation ka call bhej diya hai Rs. 120,000 message karna hai 2 days later.''}). Intake needs strict JSON, abstention, amounts, and zero API fees (CPU-latency tradeoff). Prompting fails nested schemas~\cite{han2023empirical,deng2024ickg}; cloud critiques~\cite{shrimal2025parse} add cost/network reliance. \textbf{FollowUpFinder} (Fig.~\ref{fig:arch}) merges \texttt{Qwen3-0.6B}~\cite{qwen3tech2025} LoRA~\cite{hu2022lora} (user-only SFT; \texttt{SYSTEM\_PROMPT} in \texttt{prompt.py} for baselines), runs $<0.1$\,ms guards (\texttt{parse\_model\_output}, \texttt{ground\_result}), resolves UTC (\texttt{resolve\_date\_expression}), and confirms edits.
+
+\textbf{Contributions:} (1)~10-slot pipeline with decoy guards and UTC; (2)~1,400-GPU (incl.\ 119 \texttt{test\_round3} records without injected target-span labels), retrospective 151-English, and prospective frozen-$N{=}24$ audits (7-slot EM, micro-F1, McNemar, 320-leak reconciliation); (3)~determinism, 5,579 checks, 47 tests, and CPU baselines.
+
+\section{Related Work}
+Generative IE~\cite{zhang2025survey} fails nested schemas~\cite{han2023empirical,deng2024ickg}. Schema RL~\cite{lu2025a} (ACL~2025), \textit{ThinkJSON}~\cite{agarwal2025think}, and PARSE ARCHITECT~\cite{shrimal2025parse} tune general schemas; we compile one ontology into 2.29M LoRA params. MARCO~\cite{shrimal2024marco} and PARSE SCOPE (92\% retry-1 drop, 2.30--25.58\,s cloud)~\cite{shrimal2025parse} loop critiques; AgentSpec (ICSE~2026)~\cite{wang2025agentspec} checks ms DSL rules; we pair LoRA with Python guards and UI review. English suites (SGD~\cite{rastogi2020sgd}, SWDE~\cite{hao2011swde}) and code-mixed benchmarks (GLUECoS~\cite{khanuja2020gluecos}, LinCE~\cite{aguilar2020lince}) differ from tri-script 10-slot JSON.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.90\textwidth}{!}{%
+\begin{tikzpicture}[
+    box/.style={draw=ffSlate, rounded corners=3pt, fill=white, minimum width=2.90cm, minimum height=0.58cm, align=center, font=\footnotesize\sffamily, inner sep=2.5pt, line width=0.75pt},
+    ai/.style={box, fill=blue!5, draw=ffBlue, line width=0.95pt},
+    guard/.style={box, fill=teal!7, draw=ffTeal, line width=0.95pt},
+    db/.style={box, fill=ffAmber!7, draw=ffAmber, line width=0.95pt},
+    arr/.style={-{Stealth[length=2.0mm]}, line width=0.8pt, draw=ffSlate}
+]
+\node[box] (client) at (0,0) {1.\ Web / Mobile UI\\{\scriptsize Next.js 15 / Expo}};
+\node[box] (edge) at (4.35,0) {2.\ Edge Ingress\\{\scriptsize Cloudflare + nginx}};
+\node[box] (be) at (8.70,0) {3.\ FastAPI Backend\\{\scriptsize Auth \& Review API}};
+\node[ai] (slm) at (13.05,0) {4.\ Merged CPU SLM\\{\scriptsize Qwen3-0.6B + LoRA}};
+
+\node[guard] (grd) at (13.05,-1.25) {5.\ Zero-Retry Gate\\{\scriptsize parser + ground\_result}};
+\node[guard] (date) at (8.70,-1.25) {6.\ Date Resolver\\{\scriptsize resolve\_date\_expression}};
+\node[box] (rev) at (4.35,-1.25) {7.\ Human Modal\\{\scriptsize Edit \& Confirm}};
+\node[db] (mongo) at (0,-1.25) {8.\ DB \& Telemetry\\{\scriptsize MongoDB + OTel}};
+
+\draw[arr] (client) -- node[above=1pt,font=\scriptsize]{HTTPS} (edge);
+\draw[arr] (edge) -- node[above=1pt,font=\scriptsize]{Traefik} (be);
+\draw[arr] (be) -- node[above=1pt,font=\scriptsize]{/extract} (slm);
+\draw[arr] (slm) -- node[right=3pt,font=\scriptsize]{JSON} (grd);
+\draw[arr] (grd) -- node[below=1pt,font=\scriptsize]{Grounded} (date);
+\draw[arr] (date) -- node[below=1pt,font=\scriptsize]{UTC Meta} (rev);
+\draw[arr] (rev) -- node[below=1pt,font=\scriptsize]{Approve} (mongo);
+\end{tikzpicture}%
+}
+\caption{Decoupled FollowUpFinder pipeline: single-pass CPU inference feeds linear grounding (Eqs.~\eqref{eq:faith}--\eqref{eq:amt}), UTC derivation (Eq.~\eqref{eq:time}), human review, and MongoDB/OTel logging.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Methodology, Leakage Audit, and Guardrails}
+
+\subsection{Ontology, Model Config, Software Stack, and Hardened Guards}
+Given $x \in \Sigma^*$, the SLM predicts 10 slots $\hat{y} \in \mathcal{Y}$: spans (\texttt{contact.name}, \texttt{organization}, \texttt{event.description}) and 7 behavioral slots (\texttt{event.type} [16], \texttt{status} [5], \texttt{amount}, \texttt{currency}, \texttt{followup.required}, \texttt{action} $\in \{\text{call, message, email}, \bot\}$, \texttt{date\_expression}):
+\begin{align}
+\forall v \in \hat{y}_{\text{span}},\; v \neq \bot &\implies \text{norm}(v) \subseteq \text{norm}(x) \label{eq:faith}\\
+\mathcal{C}(x) &= \{ v{\cdot}\mu(u) \mid (v,u) \in \text{Num}(x \setminus \mathcal{D}_{\text{decoy}}) \} \nonumber\\
+\hat{y}_{\text{amt}} \neq \bot &\implies \hat{y}_{\text{amt}} \in \mathcal{C}(x) \label{eq:amt}\\
+\neg \hat{y}_{\text{req}} &\implies (\hat{y}_{\text{act}} = \bot \land \hat{y}_{\text{date}} = \bot) \nonumber\\
+t_{\text{utc}} &= \mathcal{T}(\hat{y}_{\text{date}}, t_{\text{ref}}) \in \text{UTC} \cup \{\bot\} \label{eq:time}
+\end{align}
+Here $t_{\text{utc}}$ is backend metadata (not an 11th slot), $\text{norm}(\cdot)$ folds NFKC/case/punctuation, $\mathcal{D}_{\text{decoy}}$ masks dates/times/phones/\texttt{2BHK}/counts (\textit{3 boxes}/\textit{2 days}), and $\mu(u)$ maps \textit{k/hazar/l/lac/lakh/cr/crore/million}. Eq.~\eqref{eq:faith} guards span provenance, while Eq.~\eqref{eq:amt} checks numeric provenance only: a retained value must belong to numeric candidates in $x$, rather than semantically choosing between multiple in-text figures. Unsupported spans are removed by construction; utility is reported through observed \textit{FR}, \textit{FA}, and 10-EM changes.
+
+\begin{table*}[t]
+\centering
+\caption{Evaluation Datasets, Paired McNemar Outcomes $(b,c,p)$, and 4-Cell Gate Confusion Matrix ($N{=}1{,}400$ Predictions / 900 Unique Inputs)}
+\label{tab:datasets_overall}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Run / Split ($n$)} & \textbf{Langs (E/H/D) | Leaks} & \textbf{Raw 10-EM [CI]} & \textbf{Grd 10-EM [CI]} & \textbf{Per-Record 7-Slot EM} & \textbf{McNemar $(b,c,p)$} & \textbf{UG ($R{\rightarrow}0$) | Gate [TA/FA/CR/FR] ($D_{\text{gate}}$)} \\
+\midrule
+Smoke (\texttt{test.jsonl}, 500) & 151 / 185 / 164 \;|\; 1 & 33.20 [29.2, 37.4] & 34.80 [30.8, 39.1] & 46.40\% & $(8,0),\; p{=}7.81{\times}10^{-3}$ & $76{\rightarrow}0$ \;|\; 1036 / 138 / 78 / 3 \;(1,255) \\
+Full R1 (\texttt{test.jsonl}, 500) & Same 500 inputs \;|\; 1 & 3.80 [2.5, 5.9] & \textbf{11.60} [9.1, 14.7] & 18.80\% & $(39,0),\; p{=}3.64{\times}10^{-12}$ & $185{\rightarrow}0$ \;|\; 954 / 189 / 187 / 1 \;(1,331) \\
+Round 3 (\texttt{test\_round3}, 400) & \textbf{0} / 109 / 291 \;|\; \textbf{320} & 68.25 [63.5, 72.6] & 24.75$^\star$ [20.8, 29.2] & \textbf{100.00\%} & $(42,216),\; p{=}2.16{\times}10^{-29}$ & $378{\rightarrow}0$ \;|\; 1140 / 32 / 110 / 268$^\star$ \;(1,550) \\
+\bottomrule
+\end{tabular}%
+}
+\par{\scriptsize\raggedright\noindent McNemar: $b =$ raw fail $\rightarrow$ grd pass; $c =$ raw pass $\rightarrow$ grd fail. $D_{\text{gate}}{=}TA{+}FA{+}CR{+}FR$ vs.\ GT ($^\star$320 leaks across 281 records; R3 $c{=}216$ blocks 268 leaked targets, while 119 test records without injected target-span labels rise $47.90\%{\rightarrow}83.19\%$ when evaluated with contaminated R3 weights). Smoke $CR{+}FR{=}81{=}76{+}5$ and Full~R1 $188{=}185{+}3$ equal UG plus date nulls/trims.\par}
+\end{table*}
+
+One model/seed: \texttt{Qwen/Qwen3-0.6B}~\cite{qwen3tech2025} (751.6M, BF16 1.503\,GB, \texttt{transformers 4.51.0}), rank-8 LoRA ($\alpha{=}16$, drop 0.05) on \texttt{q/k/v/o\_proj} (2,293,760 trainable LoRA parameters; \textbf{0.3052\%}, 9.20\,MB), \texttt{adamw\_torch} ($2{\times}10^{-4}$, seq 512, \texttt{bs=1, ep=1, bf16, seed=42, enable\_thinking=False}): Smoke (100, 0.0370), R1 (4,000, 0.00010/0.00033), R2 (3,200, 0.00216/0.00208), R3 (5,200, 0.00874/0.01281). RTX~5070 (\texttt{PEFT 0.20.0}) lacks logs; FP32 merge (3.01\,GB) and CPU runs execute in a pinned CPU Docker container (\texttt{PyTorch 2.15.0+cpu}, \texttt{Transformers 5.26.0}, \texttt{PEFT 0.22.0}); 47 tests run locally (\texttt{Python 3.14.4}). Post-Smoke/R1 error audits (10/500 Smoke [8 amt], 42/500 R1 [18 amt] vs.\ pre-audit baseline) and organization-matching fixes on \texttt{round2\_test} \texttt{\#300} froze \texttt{grounding.py} (SHA-256 prefix \texttt{77c61dab}; full digest in Section~VI): Smoke/R1/151 \texttt{test.jsonl} (R3: 11 diffs, $72{\rightarrow}72$ 10-EM, $95{\rightarrow}96$ 7-slot) are \textbf{retrospective}; R3 GPU, $N{=}18$, $N{=}12$, 151 R2/2-Shot show 0 diffs, and $N{=}24$ followed freeze.
+
+\begin{table*}[t]
+\centering
+\caption{Dataset Split Manifests and Roles (Exact JSONL Record Counts; Zero Train/Val/Test Overlap)}
+\label{tab:manifests}
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Corpus / Round} & \textbf{Split Role} & \textbf{Train} & \textbf{Val} & \textbf{Held-Out Test} & \textbf{Test Leaks} \\
+\midrule
+Smoke (\texttt{train\_smoke / test.jsonl}) & Smoke training \& R1 test & 100 & -- & 500 & 1 \\
+Full R1 (\texttt{train / validation / test.jsonl}) & Round 1 train, val \& R1 test & 4,000 & 500 & 500 & 1 \\
+Round 2 (\texttt{round2\_train / val / test}) & Round 2 train, val \& R2 test & 3,200 & 400 & 400 & 0 \\
+Round 3 Base Train (\texttt{train\_round3}) & Training component (in combined 5,200)$^\star$ & 4,000 & -- & -- & -- \\
+Round 3 Hard Train (\texttt{hard\_round3\_v2}) & Training component (in combined 5,200)$^\star$ & 1,200 & -- & -- & -- \\
+Round 3 Eval (\texttt{val\_round3 / test\_round3}) & Round 3 val \& in-distribution R3 eval & -- & 400 & 400 & 320 \\
+Human Set (\texttt{human\_verified\_eval}) & Preliminary independent CPU eval & -- & -- & 18 & 0 \\
+Holdout v2 (\texttt{human\_verified\_holdout\_v2}) & Prospective frozen-guard CPU eval & -- & -- & 24 & 0 \\
+Re-Screened $N{=}12$ Synthetic Subset & Drawn from R1/R2/R3 test splits$^\dagger$ & -- & -- & 12$^\dagger$ & 0 \\
+\bottomrule
+\end{tabular}%
+}
+\par{\scriptsize\raggedright\noindent Zero string overlap across splits. $^\star$\texttt{train\_round3\_combined} merges \texttt{train\_round3} + \texttt{hard\_round3\_v2} (training only, 0 leaks). $^\dagger$Re-screened CPU subset: 6 \texttt{round2\_test} (pure-Hinglish \texttt{\#300} replacing \texttt{\#110}) + 3 \texttt{test.jsonl} + 3 clean \texttt{test\_round3} (per-record audit available upon request).\par}
+\end{table*}
+
+\subsection{Dataset Manifests, Leakage Audit, and Annotation Protocol}
+Table~\ref{tab:manifests} lists splits (0 overlap/PII; MongoDB \texttt{\$jsonSchema}: 5 collections/15 indexes; \texttt{test.jsonl} \#456 leaks \textit{``repair estimate''}). Authors wrote fictional $N{=}18$ (180 fields blind) and post-freeze $N{=}24$ \texttt{human\_verified\_holdout\_v2.jsonl} (8/script, decoys/shorthand amounts; 0 exact case-folded, whitespace-normalized matches against 15,018 prior items). Unlike the $N{=}18$ blind pass, $N{=}24$ labels were creator-authored without a second blinded pass, and authors wrote the decoy and shorthand notes knowing what \texttt{grounding.py} handles; thus, ``prospective'' denotes a pre-frozen guard rather than an independent test set. Table~\ref{tab:defects} logs fixes and 5,579 GT amount checks (4,858 train \{3,267 unique\}, 366 val, 355 test; 9 \texttt{test\_grounding.py} decoys).
+
+\begin{table}[t]
+\centering
+\caption{Audited Defects, Mitigations/Fixes, and Measured Outcomes}
+\label{tab:defects}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}p{2.30cm}p{2.90cm}p{3.00cm}@{}}
+\toprule
+\textbf{Defect} & \textbf{Fix / Mitigation} & \textbf{Measured Outcome} \\
+\midrule
+R1 template over-opt.\ (81.6\% date Acc) & Fix: Retrain on diverse R2/R3 (epoch=1) & $N{=}18$ \texttt{date\_expr} F1 $70.0{\rightarrow}80.0$ ($n{=}10$); R3 status 100\% \\
+R3 leak (3,052/320) \& 0.75 org & Mitigation: Eq.~\eqref{eq:faith} gate (wts unchanged); ev.\ P & 378 blocked (268 leaked GT); 106/106 ev.\ orgs \\
+\texttt{set} \texttt{HASHSEED} drift & Fix: Tuple types; plural/org rules & 58/500 deterministic R1 EM (seeds 1--3) \\
+LLM amounts (8 Smoke, 18 R1) & Fix: Eq.~\eqref{eq:amt} decoy-filtered $\text{Num}(x \setminus \mathcal{D}_{\text{decoy}})$ & Retro.\ 18 R1 \& 8 Smoke stopped; $N{=}24$ AmtErr $3{\rightarrow}0$; 5,579 checks \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Experimental Setup}
+Track~1 audits 1,400 GPU runs (900 inputs: retrospective \texttt{test.jsonl} 500; non-comparable \texttt{test\_round3} 400 + 119 test records without injected target-span labels) via Wilson CIs, McNemar, \textbf{per-record simultaneous seven-slot exact match}, micro-F1, and gate matrix. Track~2 (CPU \textbf{i5-7200U}, 4 threads, FP32, \texttt{max\_new\_tokens=160}, greedy, frozen \texttt{ground\_result}) tests Zero-Shot, 2-Shot, R2/R3, 1-retry ($n{=}6$), $<0.3$\,ms rules on preliminary $N{=}18$, 0-overlap/0-leak $N{=}12$ (\texttt{\#300} replacing \texttt{\#110}; \texttt{\#316,\#54,\#16} replacing \texttt{hard\_round3\_v2}; per-record audit available upon request), and post-freeze $N{=}24$ (rotated 4-model order). Pinned (\texttt{-{}-cpuset-cpus=0-3}) adds 4 $N{=}6$ sessions (1 uncached, 3 KV-cached) and retrospective \textbf{151 English \texttt{test.jsonl}}: unbatched (\texttt{bs=1}) R3 (151/151 \texttt{bs=16} parity) and KV-cached 2-Shot vs.\ \texttt{bs=16} R2 and R3 (12 R2 + 12 R3 \texttt{bs=16} plus 6 other checks = 30/30 pre-151 checks).
+
+\begin{table*}[t]
+\centering
+\caption{Post-Grounding End-to-End Per-Slot Accuracy, Support $n_{\text{pos}}$, and Micro-F1 Across Full~R1 ($n{=}500$), Round~3 ($n{=}400$), and CPU $N{=}18$}
+\label{tab:perfield}
+\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Partition} & \textbf{Schema Field} & \textbf{Support $n_{\text{pos}}$ (T/R3/H18)} & \textbf{Full R1 Acc (F1)} & \textbf{R3 Acc} & \textbf{R3 P/R/F1} & \textbf{CPU R2 $\rightarrow$ R3 F1 ($N{=}18$)} \\
+\midrule
+Free-Text & \texttt{contact.name} & 260 / 400 / 15 & 97.80 (97.11) & 84.75$^\star$ & 100.0/84.8/91.8 & 57.14 $\rightarrow$ 68.97 \\
+Free-Text & \texttt{contact.organization} & 181 / 310 / 9 & 86.80 (83.04) & 41.00$^\star$ & 76.8$^\dagger$/34.2/47.3 & 80.00 $\rightarrow$ 66.67 \\
+Free-Text & \texttt{event.description} & 425 / 400 / 18 & 71.20 (78.44) & 86.25$^\star$ & 100.0/86.3/92.6 & 70.59 $\rightarrow$ 33.33 \\
+\midrule
+Behavioral & \texttt{event.type} & 500 / 400 / 18 & 64.00 (72.56) & \textbf{100.00} & \textbf{100/100/100} & 66.67 $\rightarrow$ 76.47 \\
+Behavioral & \texttt{event.status} & 500 / 400 / 18 & 43.40 (43.75) & \textbf{100.00} & \textbf{100/100/100} & 57.14 $\rightarrow$ \textbf{100.00} \\
+Behavioral & \texttt{event.amount} & 84 / 156 / 6 & 96.20 (87.25) & \textbf{100.00} & \textbf{100/100/100} & 90.91 $\rightarrow$ \textbf{100.00} \\
+Behavioral & \texttt{event.currency} & 18 / 156 / 6 & 98.80 (80.00) & \textbf{100.00} & \textbf{100/100/100} & 66.67 $\rightarrow$ \textbf{100.00} \\
+Behavioral & \texttt{followup.required} & 241 / 194 / 10 & 75.00 (79.27) & \textbf{100.00} & \textbf{100/100/100} & 95.24 $\rightarrow$ \textbf{100.00} \\
+Behavioral & \texttt{followup.action} & 241 / 194 / 10 & 74.00 (64.59) & \textbf{100.00} & \textbf{100/100/100} & 95.24 $\rightarrow$ \textbf{100.00} \\
+Behavioral & \texttt{followup.date\_expression} & 241 / 194 / 10 & 81.60 (73.57) & \textbf{100.00} & \textbf{100/100/100} & 70.00 $\rightarrow$ \textbf{80.00} \\
+\bottomrule
+\end{tabular}%
+}
+\par{\scriptsize\raggedright\noindent Post-grounding (parse errors $\rightarrow$ \texttt{null}). \textbf{Acc}: exact match incl.\ \texttt{null}; $n_{\text{pos}}$: non-null/\texttt{true} GT; \textbf{P/R/F1}: micro-F1 over non-null matches. $^\star$Evidenced precision is 100.0\% on names (339/339), desc.\ (345/345), and evidenced orgs (106/106). $^\dagger$Overall org P=106/138 reflects 32 verbatim orgs with \texttt{null} GT.\par}
+\end{table*}
+
+\section{Results and Analysis}
+
+\subsection{Saved GPU Audit, Reconciliations, and Org Precision}
+At $35.9$--$37.6\,\mu\text{s}$ parse and $21.8$--$61.7\,\mu\text{s}$ grounding, \texttt{ground\_result()} removes unsupported spans by construction, tripling R1 10-EM ($3.80\%{\rightarrow}11.60\%$, $b{=}39, c{=}0, p{=}3.64{\times}10^{-12}$, \textit{FR}=1). R1 trails Smoke (Eng $43.71\%{\rightarrow}20.53\%$, Hing $29.19\%{\rightarrow}11.35\%$, DevMix $32.93\%{\rightarrow}3.66\%$). In Table~\ref{tab:datasets_overall}, $CR{+}FR$ matches UG plus dates: Smoke $76{+}5{=}81{=}78{+}3$ (5 nulls) and R1 $185{+}3{=}188{=}187{+}1$ (2 nulls + 1 trim).
+
+On in-distribution \texttt{test\_round3}, R3 hits \textbf{100.00\% simultaneous 7-slot EM} (400/400: 109 Hing, 291 Dev/Mix) and 100.00\% behavioral F1 (Table~\ref{tab:perfield}), blocking 378 spans (268 leaked + 110 \textit{CR}; $268{+}52{=}320$ leaks reconciled). On \textbf{119 test records without injected target-span labels}, R3 keeps 119/119 7-slot and lifts 10-EM $47.90\%{\rightarrow}83.19\%$ (57$\rightarrow$99/119 [75.5, 88.8]; $b{=}42, c{=}0, p{=}4.55{\times}10^{-13}$, 42$\rightarrow$0 UG), using R3 weights that retain training-corpus contamination; all 20 misses are coin-flipped \texttt{null} GT orgs ($106/138{=}76.8\%$ vs.\ 106/106 evidenced P).
+
+\begin{table}[t]
+\centering
+\caption{Live CPU Evaluation (i5-7200U): Preliminary $N{=}18$ Human Notes, Baselines, and Clean $N{=}12$ Synthetic Subset}
+\label{tab:live_cpu}
+\small
+\setlength{\tabcolsep}{2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{\shortstack[l]{Method\\(JSON)}} & \textbf{\shortstack{Beh. 7-Slot\\18 / 12 [CI]}} & \textbf{\shortstack{Grd. 10-EM\\18 / 12 [CI]}} & \textbf{\shortstack{UG\\(18)}} & \textbf{\shortstack{Med/p95 (s)\\Probe ($3{\times}$, s)}} \\
+\midrule
+\shortstack[l]{Rule-Based\\{\scriptsize (regex)}} & \shortstack{5/18 (27.8\%) / --\\{\scriptsize [12.5, 50.9]}} & \shortstack{0/18 / --\\{\scriptsize [0.0, 17.6]}} & -- & \shortstack{0.26\,ms / --\\--} \\
+\shortstack[l]{Zero-Shot\\{\scriptsize 18/18}} & \shortstack{2/18 (11.1\%) / 0/12\\{\scriptsize [3.1, 32.8]}} & \shortstack{0/18 / 0/12\\{\scriptsize [0.0, 17.6]}} & $10{\rightarrow}0$ & \shortstack{36.46 / 43.08\\37.99$\pm$1.67} \\
+\shortstack[l]{2-Shot Base\\{\scriptsize 18/18}} & \shortstack{8/18 (44.4\%) / --\\{\scriptsize [24.6, 66.3]}} & \shortstack{3/18 / --\\{\scriptsize [5.8, 39.2]}} & $0{\rightarrow}0$ & \shortstack{41.95 / 52.32\\--} \\
+\shortstack[l]{LoRA R2\\{\scriptsize 17/18}} & \shortstack{5/18 (27.8\%) / 5/12\\{\scriptsize [12.5, 50.9]}} & \shortstack{\textbf{4/18} / 5/12\\{\scriptsize [9.0, 45.2]}} & $4{\rightarrow}0$ & \shortstack{\textbf{19.75} / 39.01\\\textbf{23.67$\pm$4.90}} \\
+\shortstack[l]{LoRA R3\\{\scriptsize 18/18}} & \shortstack{\textbf{12/18} (66.7\%) / \textbf{7/12}\\{\scriptsize [43.8, 83.7]}} & \shortstack{1/18 / \textbf{6/12}\\{\scriptsize [1.0, 25.8]}} & $13{\rightarrow}\mathbf{0}$ & \shortstack{28.73 / 40.06\\38.56$\pm$19.00} \\
+\bottomrule
+\end{tabular}%
+}
+\par{\scriptsize\raggedright\noindent $N{=}18$ (wide CIs; Med/p95/Probe) and clean \texttt{\#300} $N{=}12$. Warm-up: 44.63/22.99/22.95\,s; $N{=}18$ tok/tok-s: ZS 94/2.62, R2 74.5/3.95, R3 78/2.91. Pinned $N{=}6$: uncached $1.73{\times}$ (49.14 vs.\ 28.38\,s); S2--S4 KV-cached ($n{=}18$) pooled $1.52{\times}$ (1.58/1.53/1.50$\times$: R3 18.15/27.11/24.16 vs.\ 2-Shot 28.74/41.45/36.29\,s; R2 25.54/21.82\,s). Unbatched $n{=}151$: R3 21.67 vs.\ 2-Shot 32.60\,s ($1.50{\times}$). Rule splits: 9/500 EM (\texttt{test}), 0/400 R2/R3. 1-Retry ($n{=}6$ ZS): $+54.67$\,s, 0/6.\par}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=0.96\columnwidth,
+    height=2.70cm,
+    bar width=9pt,
+    enlarge x limits=0.22,
+    ymin=0, ymax=7.6,
+    ytick={0,2,4,6},
+    ylabel={7-Slot Correct (/6)},
+    symbolic x coords={English, Hinglish, Dev./Mix},
+    xtick=data,
+    nodes near coords,
+    every node near coord/.append style={font=\footnotesize, yshift=1.5pt},
+    tick label style={font=\small},
+    ylabel style={font=\small},
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=3, font=\small, draw=none},
+    grid=major,
+    grid style={dashed, gray!25}
+]
+\addplot[fill=ffRose!70, draw=ffRose] coordinates {(English,0) (Hinglish,1) (Dev./Mix,1)};
+\addplot[fill=ffAmber!80, draw=ffAmber] coordinates {(English,1) (Hinglish,2) (Dev./Mix,2)};
+\addplot[fill=ffBlue!80, draw=ffBlue] coordinates {(English,3) (Hinglish,3) (Dev./Mix,6)};
+\legend{Zero-Shot, LoRA R2, LoRA R3}
+\end{axis}
+\end{tikzpicture}
+\caption{Preliminary per-script 7-slot match on $N{=}18$ fictional notes (6/script). Wide Wilson CIs in Table~\ref{tab:live_cpu} reflect $N{=}18$.}
+\label{fig:cpu_forgetting}
+\end{figure}
+
+\subsection{CPU Benchmarks ($N{=}18$, Clean $N{=}12$, 151 English, and Frozen $N{=}24$)}
+Preliminary $N{=}18$ (Table~\ref{tab:live_cpu}, Fig.~\ref{fig:cpu_forgetting}): R3 hits 18/18 JSON, \textbf{12/18 (66.7\%) 7-slot} (6/6 Dev/Mix; 100.0\% F1 on 5 behavioral slots, $n{=}6$ amts), $13{\rightarrow}0$ UG (\textit{CR}=13); ZS gets 0.0\% names/orgs F1, 19.35\% desc. Exploratory McNemar: R3 beats R2 on 7-slot ($b{=}7, p{=}0.0156$), not EM ($1/18$ vs.\ $4/18$, $p{=}0.2500$); all 21 \textit{FA} cells ($D_{\text{gate}}{=}69$: \textit{TA}=35, \textit{CR}=13, \textit{FR}=0) are Eq.~\eqref{eq:faith} misses (12 desc.\ clips, F1 $70.59{\rightarrow}33.33\%$; 4 Dev.\ names; 3 orgs; 2 times). Rules ($<0.3$\,ms) hit 0/18 EM; 2-Shot beats ZS on 7-slot ($p{=}0.0312$), vs.\ R3 $p{=}0.1250$ ($1/18$ vs.\ $3/18$ EM, $p{=}0.6250$, 0 UG); critique ($n{=}6$) adds $+54.67$\,s (\textbf{0/6}).
+
+On \texttt{i5-7200U} (400--3100\,MHz), pinned medians drift 56\% (R3 18.15--28.38\,s, 2.75--4.56 tok/s; R2 21.82--25.66\,s vs.\ 19.75\,s unpinned), yet within-session ratios hold ($N{=}6$): S2--S4 KV-cached ($n{=}18$) pooled \textbf{1.52$\times$} (IQR 1.48--1.67; 1.58/1.53/1.50$\times$) and S1 uncached \textbf{1.73$\times$} (28.38 vs.\ 49.14\,s; +26 toks), requiring \emph{async} intake.
+
+Clean \texttt{\#300} $N{=}12$: ZS 0/12 (36.14\,s), R2 5/12 (\texttt{3/2/0/0}, 22.91\,s), R3 \textbf{6/12 EM} (\texttt{0/0/3/3}), \textbf{7/12 7-slot} (\texttt{1/0/3/3}, 23.47\,s, $13{\rightarrow}0$ UG). On retrospective \textbf{151 synthetic Eng.\ \texttt{test.jsonl}} (max 4-gram overlap 0.18 vs.\ R3 train): unbatched (\texttt{bs=1}) KV 2-Shot gets \textbf{4/151 (2.65\%)} EM, \textbf{45/151 (29.80\%)} 7-slot, 14/151 (9.27\%) UG (32.60\,s, 3.06 tok/s); \textbf{R2} (\texttt{bs=16}; 12/12 parity) gets \textbf{32/151 (21.19\%)} EM ($9{\rightarrow}32, p{=}2.38{\times}10^{-7}$), \textbf{46/151 (30.46\%)} 7-slot, 10/151 (6.62\%) UG; \textbf{unbatched R3} matches \texttt{bs=16} \textbf{151/151 (100\%)}: \textbf{96/151 (63.58\%)} 7-slot, \textbf{72/151 (47.68\%)} EM ($9{\rightarrow}72, b{=}63, p{=}2.17{\times}10^{-19}$, $161{\rightarrow}0$ UG; vs.\ 2-Shot EM $b{=}71, c{=}3, p{=}7.16{\times}10^{-18}$, 7-slot $b{=}61, c{=}10, p{=}4.64{\times}10^{-10}$; vs.\ R2 $p{=}2.40{\times}10^{-6}$/$3.50{\times}10^{-8}$) at \textbf{21.67\,s med} (3.47 tok/s, \textbf{1.50$\times$} speedup), though pure-Eng.\ omission is consistent with 81.46\% (123/151) raw UG vs.\ 6.62\% R2 ($p{=}1.93{\times}10^{-34}$) and 9.27\% 2-Shot ($p{=}3.08{\times}10^{-33}$).
+
+On \textbf{prospective frozen-guard $N{=}24$} (rotated CPU, Table~\ref{tab:n24}), R3 hits \textbf{12/24 (50.0\% [31.4, 68.6])} 7-slot (3 Eng, 4 Hing, 5 Dev/Mix; \textbf{21.52\,s}, 3.88 tok/s), beating ZS significantly (\textbf{3/24}, 12.5\%, $b{=}9, p{=}0.0039$, 31.65\,s), while its lead over 2-Shot (\textbf{9/24}, 37.5\%) is not significant ($p{=}0.4531$). Rules (\textbf{6/24}, 25.0\%, $p{=}0.0703$, 153.7\,$\mu$s) and R2 (\textbf{6/24}, $p{=}0.0703$, 19.70\,s) trail R3. 2-Shot takes 32.31\,s median, giving R3 a \textbf{1.50$\times$} speedup (32.31/21.52). Unsupported spans are removed by construction (R3: $16{\rightarrow}0$ across 15/24 notes), and R3 emits 0 post-grounding false amounts across $N{=}24$ ($n{=}8$ amount-bearing; raw AmtErr: 3, vs.\ raw 1/2/1 for ZS/Rules/2-Shot). 10-EM stays \textbf{2/24 (8.3\%)} (2-Shot 2/24, $p{=}1.0$; others 0/24) from desc.\ clips, Hindi surnames, and shorthand (\textit{75k}, \textit{1.5 lakh}, \textit{35 hazar}).
+
+\begin{table}[t]
+\centering
+\caption{Prospective Frozen-Guard $N{=}24$ CPU Holdout}
+\label{tab:n24}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Method} & \textbf{7-Slot} & \textbf{10-EM} & \textbf{AmtErr (raw$\rightarrow$post)} & \textbf{Med.\ Lat.\ / vs.\ R3} \\
+\midrule
+Zero-Shot & 3/24 (12.5\%) & 0/24 & 1 / -- & 31.65\,s / $p{=}0.0039$ \\
+Rules & 6/24 (25.0\%) & 0/24 & 2 / -- & 0.15\,ms / $p{=}0.0703$ \\
+LoRA R2 & 6/24 (25.0\%) & 0/24 & -- & 19.70\,s / $p{=}0.0703$ \\
+2-Shot & 9/24 (37.5\%) & 2/24 & 1 / -- & 32.31\,s / $p{=}0.4531$ \\
+\textbf{LoRA R3} & \textbf{12/24 (50.0\%)} & \textbf{2/24} & \textbf{3$\rightarrow$0} & \textbf{21.52\,s / 1.50$\times$ vs.\ 2S} \\
+\bottomrule
+\end{tabular}%
+}
+\par{\scriptsize\raggedright\noindent R3 JSON: 24/24; 7-slot 95\% Wilson CI [31.4, 68.6]; R3 UG: $16{\rightarrow}0$. Paired McNemar $p$-values compare 7-slot accuracy against R3. AmtErr: false amount emissions; post-grounding AmtErr was separately audited only for R3 (baseline post-grounding counts not separately tabulated).\par}
+\end{table}
+
+\subsection{Calendar Pattern Coverage, Tests, and PARSE Trade-Off}
+\texttt{resolve\_date\_expression()} ($14.6$--$34.5\,\mu\text{s}$) matches \textbf{10/10} datable $N{=}18$ and \textbf{13/13} datable $N{=}24$ notes, 90.82\% \texttt{round2\_test}, 78.65\% \texttt{hard\_round3\_v2}, 51.04\% \texttt{test.jsonl}, and 47.42\% \texttt{test\_round3} (coverage only). Five \texttt{test\_date\_resolver.py} suites check IST/UTC, EST, ``\textit{tonight}'', Devanagari, and fallbacks (\textit{15/09}, \textit{2026-02-30}). Docker builds (1.88\,GB / 293\,MB / 351\,MB) pass \textbf{47/47} tests; Table~\ref{tab:parse_compare} compares PARSE~\cite{shrimal2025parse}.
+
+\begin{table}[t]
+\centering
+\caption{Architectural Trade-Offs (Non-Matched Hardware): PARSE~\cite{shrimal2025parse} vs.\ Ours}
+\label{tab:parse_compare}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{1.35cm}>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}p{3.35cm}@{}}
+\toprule
+\textbf{Dimension} & \textbf{PARSE~\cite{shrimal2025parse} (Cloud)} & \textbf{FollowUpFinder (Self-Hosted CPU)} \\
+\midrule
+Model Scale & Cloud frontier APIs & Local \texttt{Qwen3-0.6B} + 2.29M LoRA \\
+Schema & Prompt rewrite (ARCHITECT) & Static 10-slot ontology in LoRA \\
+Guardrails & Multi-round critique (+10.16\,s) & Single-pass Python checks ($<0.1$\,ms) \\
+Temporal & In-LLM date reasoning & Span + \mbox{15--35\,$\mu$s} TZ/UTC metadata \\
+Languages & English benchmarks & English, Hinglish, Devanagari \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations, Availability, and Conclusion}
+\textbf{Limitations \& Ethics:} Runs test \texttt{Qwen3-0.6B} (\texttt{seed=42}), lack GPU logs, use $N{=}18$/$N{=}24$ sets without PII, treat Smoke/R1/151 \texttt{test.jsonl} as retrospective post-audit frozen \texttt{grounding.py} (SHA-256 \texttt{77c61dab\allowbreak 0f66652f\allowbreak 2be7feb6\allowbreak 9165d3f0\allowbreak 3a89c077\allowbreak 4d374f3a\allowbreak 64e862ad\allowbreak 3678f92d}; frozen $N{=}24$ \texttt{human\_verified\_holdout\_v2.jsonl}: 8.3\% OOD EM, SHA-256 \texttt{7ad81bcf\allowbreak daf0286e\allowbreak 93ded22b\allowbreak bbb85eb8\allowbreak 6502fbdf\allowbreak 3ac18919\allowbreak 84e9c0b9\allowbreak cfce895c}), verify 151/151 R3 \texttt{bs=1} parity (12 R2), and retain 3,052 leaked spans in R3 weights (Eq.~\eqref{eq:faith} guards inference). Round~4 targets replay, shorthand/Hindi rules, ONNX ($<3$\,s), and multi-annotators. All corpora contain zero real customer PII; the pipeline code, grounding and date-resolution modules, evaluation sets, and per-record $N{=}12$ audit log are available from the corresponding author upon reasonable request.
+
+\textbf{Conclusion:} Pairing 0.3052\% LoRA with frozen guards, UTC, and UI confirmation runs $1.50{\times}$ faster than KV 2-Shot on prospective $N{=}24$ (50.0 vs.\ 12.5\% ZS 7-slot, $p{=}0.0039$; R3 lead over 2-Shot is not significant, $p{=}0.4531$; 8.3\% OOD EM). Across $N{=}24$ ($n{=}8$ amount-bearing), R3 emits 0 post-grounding false amounts (3 raw). R3 also beats KV 2-Shot on retrospective 151 synthetic English \texttt{test.jsonl} (63.58 vs.\ 29.80\% 7-slot, $p{=}4.64{\times}10^{-10}$; 47.68 vs.\ 2.65\% 10-EM, $p{=}7.16{\times}10^{-18}$; 21.67 vs.\ 32.60\,s, $1.50{\times}$). Unsupported spans are removed by construction, while empirical utility is reported through FR, FA, and exact-match outcomes.
+
+\def\IEEEbibitemsep{0pt plus 0.1pt}
+\begin{thebibliography}{99}
+
+\bibitem{han2023empirical}
+R.~Han, C.~Yang, T.~Peng, P.~Tiwari, X.~Wan, L.~Liu, and B.~Wang, ``An empirical study on information extraction using large language models,'' \emph{arXiv:2305.14450}, 2023.
+
+\bibitem{deng2024ickg}
+S.~Deng, Y.~Ma, N.~Zhang, Y.~Cao, and B.~Hooi, ``Information extraction in low-resource scenarios: Survey and perspective,'' \emph{IEEE ICKG}, 2024, pp. 33--49, doi: 10.1109/ICKG63256.2024.00013.
+
+\bibitem{shrimal2025parse}
+A.~Shrimal, A.~Jain, S.~Chowdhury, and P.~Yenigalla, ``PARSE: LLM driven schema optimization for reliable entity extraction,'' \emph{EMNLP Industry}, 2025, pp. 2749--2763, doi: 10.18653/v1/2025.emnlp-industry.184.
+
+\bibitem{qwen3tech2025}
+A.~Yang et al., ``Qwen3 technical report,'' \emph{arXiv:2505.09388}, 2025.
+
+\bibitem{hu2022lora}
+E.~J. Hu et al., ``LoRA: Low-rank adaptation of large language models,'' \emph{ICLR}, 2022, arXiv:2106.09685.
+
+\bibitem{zhang2025survey}
+Z.~Zhang et al., ``A survey of generative information extraction,'' \emph{COLING}, 2025, pp. 4840--4870.
+
+\bibitem{lu2025a}
+Y.~Lu et al., ``Learning to generate structured output with schema reinforcement learning,'' \emph{ACL}, 2025, pp. 4905--4918.
+
+\bibitem{agarwal2025think}
+B.~Agarwal, I.~Joshi, and V.~Rojkova, ``Think inside the JSON: Reinforcement strategy for strict LLM schema adherence,'' \emph{arXiv:2502.14905}, 2025.
+
+\bibitem{shrimal2024marco}
+A.~Shrimal et al., ``MARCO: Multi-agent real-time chat orchestration,'' \emph{EMNLP Industry}, 2024, pp. 1381--1392.
+
+\bibitem{wang2025agentspec}
+H.~Wang, C.~M. Poskitt, and J.~Sun, ``AgentSpec: Customizable runtime enforcement for safe and reliable LLM agents,'' in \emph{Proc. IEEE/ACM ICSE}, 2026, pp. 2938--2950, doi: 10.1145/3744916.3764546.
+
+\bibitem{rastogi2020sgd}
+A.~Rastogi et al., ``Towards scalable multi-domain conversational agents: The schema-guided dialogue dataset,'' \emph{AAAI}, 2020, pp. 8689--8696.
+
+\bibitem{hao2011swde}
+Q.~Hao et al., ``From one tree to a forest: A unified solution for structured web data extraction,'' \emph{ACM SIGIR}, 2011, pp. 775--784.
+
+\bibitem{khanuja2020gluecos}
+S.~Khanuja, S.~Dandapat, A.~Srinivasan, S.~Sitaram, and M.~Choudhury, ``GLUECoS: An evaluation benchmark for code-switched NLP,'' \emph{ACL}, 2020, pp. 3575--3585, doi: 10.18653/v1/2020.acl-main.329.
+
+\bibitem{aguilar2020lince}
+G.~Aguilar, S.~Kar, and T.~Solorio, ``LinCE: A centralized benchmark for linguistic code-switching evaluation,'' \emph{LREC}, 2020, pp. 1803--1813.
+
+\end{thebibliography}
+
+\end{document}
